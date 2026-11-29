@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b6e4f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="HokkaidoGo" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>HokkaidoGo</title>
+</head>
+<body>
+  <div class="appbar">
+    <header class="topbar">
+      <span class="logo">🏔️ HokkaidoGo</span>
+      <button id="voice-check" class="ghost small" type="button">🔊 語音設定</button>
+    </header>
+    <nav class="tabbar" id="tabbar">
+      <a href="#/kana" data-tab="kana"><span>あ</span>50音</a>
+      <a href="#/signs" data-tab="signs"><span>🚉</span>告示</a>
+      <a href="#/food" data-tab="food"><span>🍜</span>點餐</a>
+      <a href="#/quiz" data-tab="quiz"><span>🎯</span>測驗</a>
+      <a href="#/cards" data-tab="cards"><span>🙋</span>卡片</a>
+    </nav>
+  </div>
+  <main id="app"></main>
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
