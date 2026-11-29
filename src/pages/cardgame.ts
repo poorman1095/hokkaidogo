@@ -1,10 +1,10 @@
 import { signCategories } from '../data/signs';
 import { foodCategories } from '../data/food';
 import type { Item } from '../data/types';
-import { artHtml, cardThemes, DEFAULT_THEME, type CardTheme } from '../ui/art';
+import { cardCorners } from '../ui/art';
 import { h, shuffle, speakBtn } from '../ui/dom';
 import { readingOf } from '../ui/item';
-import { getCardTheme, recordAnswer, setCardTheme } from '../storage';
+import { recordAnswer } from '../storage';
 
 const COUNTS = [10, 30, 50];
 const SOURCES = [
@@ -28,31 +28,24 @@ export function rankOf(pct: number): { rank: string; cls: string; msg: string } 
   return { rank: '不及格', cls: 'F', msg: '別灰心，錯的卡多翻幾次就記住了。' };
 }
 
-function currentTheme(): CardTheme {
-  const id = getCardTheme() ?? DEFAULT_THEME;
-  return cardThemes.find((t) => t.id === id) ?? cardThemes[0];
-}
-
-function corners(t: CardTheme) {
-  return (['tl', 'tr', 'bl', 'br'] as const).map((pos, i) => {
-    const el = h('span', { class: `fc-corner ${pos}` });
-    el.innerHTML = artHtml(t.corners[i]);
-    return el;
-  });
+function corners() {
+  return (['tl', 'tr', 'bl', 'br'] as const).map((pos, i) =>
+    h('span', { class: `fc-corner ${pos}` }, h('img', { src: cardCorners[i], alt: '', draggable: 'false' })),
+  );
 }
 
 /** A flip card. Front: emoji + Japanese + 🔊. Back: Chinese + reading + English. */
-export function flipCard(it: Item, t: CardTheme, onFlip?: (flipped: boolean) => void) {
+export function flipCard(it: Item, onFlip?: (flipped: boolean) => void) {
   const card = h(
     'div',
-    { class: `fc theme-${t.id}`, role: 'button', tabindex: '0', 'aria-label': '點一下翻面' },
+    { class: 'fc theme-washi', role: 'button', tabindex: '0', 'aria-label': '點一下翻面' },
     h(
       'div',
       { class: 'fc-inner' },
       h(
         'div',
         { class: 'fc-face fc-front' },
-        ...corners(t),
+        ...corners(),
         h('div', { class: 'fc-emoji', 'aria-hidden': 'true' }, it.emoji),
         h('div', { class: 'fc-jp' }, it.jp),
         speakBtn(it.kana, 'ja-JP', '🔊 念日文'),
@@ -61,7 +54,7 @@ export function flipCard(it: Item, t: CardTheme, onFlip?: (flipped: boolean) => 
       h(
         'div',
         { class: 'fc-face fc-back' },
-        ...corners(t),
+        ...corners(),
         h('div', { class: 'fc-zh' }, it.zh),
         h('div', { class: 'fc-read' }, readingOf(it)),
         h('div', { class: 'fc-en' }, it.en),
@@ -86,10 +79,7 @@ export function cardGame(body: HTMLElement, back: () => void) {
   let count = 10;
   let source = 'all';
 
-  const sample: Item = { id: 'sample', jp: 'ラーメン', kana: 'らーめん', romaji: 'rāmen', zh: '拉麵', en: 'Ramen', emoji: '🍜' };
-
   const setup = () => {
-    const theme = currentTheme();
     const pill = (label: string, active: boolean, onclick: () => void) =>
       h('button', { class: `chip${active ? ' active' : ''}`, type: 'button', onclick }, label);
     body.replaceChildren(
@@ -105,25 +95,11 @@ export function cardGame(body: HTMLElement, back: () => void) {
       h('div', { class: 'row', style: 'margin-bottom:12px' }, COUNTS.map((n) => pill(`${n} 張`, n === count, () => ((count = n), setup())))),
       h('h3', {}, '出題範圍'),
       h('div', { class: 'row', style: 'margin-bottom:12px' }, SOURCES.map((s) => pill(s.label, s.id === source, () => ((source = s.id), setup())))),
-      h('h3', {}, '卡牌設計'),
-      h(
-        'div',
-        { class: 'theme-pick', style: 'margin-bottom:16px' },
-        cardThemes.map((t) =>
-          h(
-            'button',
-            { class: `theme-opt${t.id === theme.id ? ' active' : ''}`, type: 'button', onclick: () => (setCardTheme(t.id), setup()) },
-            h('div', { style: 'max-width:130px;margin:0 auto 6px' }, flipCard(sample, t)),
-            h('b', {}, t.name),
-          ),
-        ),
-      ),
       h('button', { class: 'primary', type: 'button', style: 'width:100%;min-height:52px;font-size:1.1rem', onclick: () => play() }, `開始挑戰 ${count} 張`),
     );
   };
 
   const play = () => {
-    const theme = currentTheme();
     const deck = shuffle(pool(source)).slice(0, count);
     let i = 0;
     let known = 0;
@@ -156,7 +132,7 @@ export function cardGame(body: HTMLElement, back: () => void) {
         h(
           'div',
           { class: 'fc-stage' },
-          flipCard(it, theme, (flipped) => {
+          flipCard(it, (flipped) => {
             if (flipped) actions.style.visibility = 'visible';
           }),
         ),
