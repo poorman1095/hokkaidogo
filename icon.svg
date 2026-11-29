@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0b6e4f"/>
+  <path d="M60 380 L190 200 L250 280 L320 170 L452 380 Z" fill="#ffffff"/>
+  <path d="M290 216 L320 170 L350 216 L335 226 L320 212 L305 226 Z" fill="#cfe9ff"/>
+  <text x="256" y="465" font-size="84" font-family="sans-serif" font-weight="700" fill="#ffd34d" text-anchor="middle">あア</text>
+</svg>
