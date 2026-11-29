@@ -1,7 +1,7 @@
 import { signCategories } from '../data/signs';
 import { foodCategories } from '../data/food';
 import type { Item } from '../data/types';
-import { artHtml, cardThemes, type CardTheme } from '../ui/art';
+import { artHtml, cardThemes, DEFAULT_THEME, type CardTheme } from '../ui/art';
 import { h, shuffle, speakBtn } from '../ui/dom';
 import { readingOf } from '../ui/item';
 import { getCardTheme, recordAnswer, setCardTheme } from '../storage';
@@ -29,7 +29,8 @@ export function rankOf(pct: number): { rank: string; cls: string; msg: string } 
 }
 
 function currentTheme(): CardTheme {
-  return cardThemes.find((t) => t.id === getCardTheme()) ?? cardThemes[0];
+  const id = getCardTheme() ?? DEFAULT_THEME;
+  return cardThemes.find((t) => t.id === id) ?? cardThemes[0];
 }
 
 function corners(t: CardTheme) {

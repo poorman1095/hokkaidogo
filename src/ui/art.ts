@@ -31,10 +31,13 @@ export interface CardTheme {
   corners: [ArtName, ArtName, ArtName, ArtName];
 }
 
+/** Theme used until the player picks another one. */
+export const DEFAULT_THEME = 'washi';
+
 export const cardThemes: CardTheme[] = [
   { id: 'snow', name: '雪原・雪精靈', desc: '白雪藍框，雪精靈、企鵝和雪花', corners: ['enaga', 'snowflake', 'snowflake', 'penguin'] },
   { id: 'market', name: '函館朝市', desc: '深藍漁網框，帝王蟹和花魚', corners: ['kingCrab', 'hokke', 'hokke', 'kingCrab'] },
   { id: 'feast', name: '蟹宴朱漆', desc: '朱紅漆器框配金線，帝王蟹和花魚', corners: ['kingCrab', 'kingCrab', 'hokke', 'hokke'] },
-  { id: 'washi', name: '和紙版畫', desc: '米色和紙、墨線，花魚和雪精靈，紅印章', corners: ['hokke', 'enaga', 'enaga', 'hokke'] },
+  { id: 'washi', name: '和紙版畫', desc: '米色和紙、墨線、紅印章，四天王全員出場', corners: ['enaga', 'kingCrab', 'hokke', 'penguin'] },
   { id: 'ice', name: '鄂霍次克流冰', desc: '夜藍底與冰塊邊，四天王全員出場', corners: ['enaga', 'kingCrab', 'hokke', 'penguin'] },
 ];
