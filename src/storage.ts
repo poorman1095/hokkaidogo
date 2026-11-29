@@ -9,6 +9,7 @@ interface Store {
   lastTab?: Record<string, string>;
   /** favorite keys, e.g. "item:札幌駅" or "ex:札幌駅まで行きたいです。" */
   favs?: string[];
+  cardTheme?: string;
 }
 
 let cache: Store | null = null;
@@ -62,6 +63,14 @@ export function getRatePref(): number | undefined {
 }
 export function setRatePref(value: number) {
   load().rate = value;
+  save();
+}
+
+export function getCardTheme(): string | undefined {
+  return load().cardTheme;
+}
+export function setCardTheme(id: string) {
+  load().cardTheme = id;
   save();
 }
 
