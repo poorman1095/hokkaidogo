@@ -21,6 +21,10 @@ export const phraseGroups: PhraseGroup[] = [
     items: [
       { emoji: '👉', jp: 'これをください', romaji: 'kore o kudasai', zh: '請給我這個', en: 'This one, please.' },
       { emoji: '✌️', jp: '2人です', say: 'ふたりです', romaji: 'futari desu', zh: '我們 2 個人', en: 'Two people.' },
+      { emoji: '3️⃣', jp: '3人です', say: 'さんにんです', romaji: 'sannin desu', zh: '我們 3 個人', en: 'Three people.' },
+      { emoji: '4️⃣', jp: '4人です', say: 'よにんです', romaji: 'yonin desu', zh: '我們 4 個人', en: 'Four people.' },
+      { emoji: '5️⃣', jp: '5人です', say: 'ごにんです', romaji: 'gonin desu', zh: '我們 5 個人', en: 'Five people.' },
+      { emoji: '6️⃣', jp: '6人です', say: 'ろくにんです', romaji: 'rokunin desu', zh: '我們 6 個人', en: 'Six people.' },
       { emoji: '📖', jp: '英語のメニューはありますか？', say: 'えいごのメニューはありますか', romaji: 'eigo no menyū wa arimasu ka', zh: '有英文菜單嗎？', en: 'Do you have an English menu?' },
       { emoji: '👍', jp: 'おすすめは何ですか？', say: 'おすすめはなんですか', romaji: 'osusume wa nan desu ka', zh: '推薦什麼？', en: 'What do you recommend?' },
       { emoji: '🌶️', jp: '辛くしないでください', say: 'からくしないでください', romaji: 'karaku shinaide kudasai', zh: '請不要做辣的', en: 'Not spicy, please.' },
