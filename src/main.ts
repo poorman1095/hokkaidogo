@@ -23,7 +23,7 @@ function route() {
   const name = location.hash.replace(/^#\/?/, '').split('/')[0] || 'kana';
   const render = routes[name] ?? renderKana;
   window.speechSynthesis?.cancel();
-  document.querySelectorAll('.show, .sheet-backdrop').forEach((el) => el.remove());
+  document.querySelectorAll('.show, .sheet-backdrop, .ttt-overlay').forEach((el) => el.remove());
   app.replaceChildren();
   render(app);
   window.scrollTo(0, 0);
