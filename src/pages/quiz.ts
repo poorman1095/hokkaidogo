@@ -128,7 +128,7 @@ function menu(body: HTMLElement) {
         'button',
         { class: 'card mode', type: 'button', style: 'border:2px solid var(--brand)', onclick: () => memoryGame(body, () => menu(body)) },
         h('div', { class: 'emoji', 'aria-hidden': 'true' }, '🧠'),
-        h('div', {}, h('h3', { style: 'margin:0' }, '記憶配對'), h('div', { class: 'muted' }, '左日文、右中文，3×3 或 4×4 翻牌配對')),
+        h('div', {}, h('h3', { style: 'margin:0' }, '雙人記憶配對'), h('div', { class: 'muted' }, '雙人對戰：左日文右中文，配對多的獲勝')),
       ),
       MODES.map((m) => {
         const miss = mistakeCount(`${m.id}:`);

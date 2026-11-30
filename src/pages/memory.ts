@@ -2,16 +2,18 @@ import type { Item } from '../data/types';
 import { h, say, shuffle, speakBtn, toast } from '../ui/dom';
 import { readingOf } from '../ui/item';
 import { gamePool, kanaOnly, shortZh, SOURCES } from './gamewords';
+import { PLAYERS } from './tictactoe';
 
 /**
- * Memory matching with two piles: Japanese (kana-only) cards on the left,
+ * Two-player memory matching with two piles: Japanese (kana-only) cards on the left,
  * Chinese cards on the right, each an N×N grid (3×3 or 4×4).
- * Each turn flips one card from each pile; a matching pair stays open and scores,
- * otherwise both turn back over.
+ * On your turn flip one card from each pile. A match stays open, counts for you and
+ * you go again; a miss turns both back over and the other team plays.
+ * Most pairs at the end wins.
  */
 
 const SIZES = [3, 4];
-const MISMATCH_MS = 1000;
+const MISMATCH_MS = 1100;
 
 interface Card {
   item: Item;
@@ -42,45 +44,34 @@ function pickWords(source: string, count: number, size: number): Item[] {
   return out;
 }
 
-/** 100 per pair, minus 10 per miss, never below 0. */
-export function scoreOf(pairs: number, misses: number): number {
-  return Math.max(0, pairs * 100 - misses * 10);
-}
-
-/** Rank by misses per pair, so 3×3 and 4×4 are judged the same way. */
-function rankOf(misses: number, pairs: number): { rank: string; msg: string } {
-  const r = misses / pairs;
-  if (r <= 0.5) return { rank: 'S', msg: '記憶力驚人！' };
-  if (r <= 1) return { rank: 'A', msg: '很厲害，翻沒幾次就全配完了。' };
-  if (r <= 1.6) return { rank: 'B', msg: '不錯喔，再玩幾次會更快。' };
-  if (r <= 2.3) return { rank: 'C', msg: '全部配完了！記住的單字越來越多。' };
-  return { rank: '加油', msg: '配完就是勝利，多玩幾次假名會越來越熟。' };
-}
-
-const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-
 export function memoryGame(body: HTMLElement, back: () => void) {
   let source = 'all';
   let size = 3;
-  let timer: number | undefined;
-  const stopTimer = () => window.clearInterval(timer);
+  let starter: 0 | 1 = 0;
+  const wins = [0, 0];
 
   const setup = () => {
-    stopTimer();
     const pill = (label: string, active: boolean, onclick: () => void) =>
       h('button', { class: `chip${active ? ' active' : ''}`, type: 'button', onclick }, label);
     body.replaceChildren(
       h(
         'div',
         { class: 'scorebar' },
-        h('button', { class: 'ghost small', type: 'button', onclick: () => (stopTimer(), back()) }, '← 返回'),
-        h('b', {}, '🧠 記憶配對'),
+        h('button', { class: 'ghost small', type: 'button', onclick: back }, '← 返回'),
+        h('b', {}, '🧠 雙人記憶配對'),
         h('span'),
       ),
       h(
         'div',
         { class: 'callout' },
-        '左邊是日文卡（只有假名），右邊是中文卡。每次左右各翻一張，意思相同就配對成功，會一直開著並加分；配錯就蓋回去。日文卡翻開時會念出發音。',
+        '左邊是日文卡（只有假名），右邊是中文卡。輪到你時左右各翻一張：意思相同就配對成功，卡片歸你並且可以再翻一次；配錯就蓋回去換對方。全部配完後，配對最多的隊伍獲勝！',
+      ),
+      h(
+        'div',
+        { class: 'ttt-vs' },
+        h('div', { class: 'ttt-player p0' }, h('img', { src: PLAYERS[0].img, alt: '' }), h('b', {}, PLAYERS[0].name)),
+        h('span', { class: 'ttt-vs-x' }, 'VS'),
+        h('div', { class: 'ttt-player p1' }, h('img', { src: PLAYERS[1].img, alt: '' }), h('b', {}, PLAYERS[1].name)),
       ),
       h('h3', {}, '卡牌數量'),
       h(
@@ -90,28 +81,28 @@ export function memoryGame(body: HTMLElement, back: () => void) {
       ),
       h('h3', {}, '出題範圍'),
       h('div', { class: 'row', style: 'margin-bottom:16px' }, SOURCES.map((s) => pill(s.label, s.id === source, () => ((source = s.id), setup())))),
-      h('button', { class: 'primary', type: 'button', style: 'width:100%;min-height:52px;font-size:1.1rem', onclick: () => play() }, '開始配對'),
+      h('button', { class: 'primary', type: 'button', style: 'width:100%;min-height:52px;font-size:1.1rem', onclick: () => play() }, '開始對戰'),
     );
   };
 
   const play = () => {
-    stopTimer();
     const words = pickWords(source, size * size, size);
-    let pairs = 0;
-    let misses = 0;
-    let seconds = 0;
+    const score = [0, 0];
+    let turn: 0 | 1 = starter;
     let open: Card[] = [];
     let locked = false;
+    let done = 0;
 
-    const pairsEl = h('b', {}, `0 / ${words.length}`);
-    const scoreEl = h('b', {}, '0');
-    const missEl = h('b', {}, '0');
-    const timeEl = h('span', {}, '0:00');
+    const scoreEls = [h('b', {}, '0'), h('b', {}, '0')];
+    const panels = PLAYERS.map((p, i) =>
+      h('div', { class: `mm-team ${p.cls}` }, h('img', { src: p.img, alt: '' }), h('div', {}, h('div', { class: 'mm-team-name' }, p.name), h('div', {}, '配對 ', scoreEls[i]))),
+    );
+    const status = h('div', { class: 'ttt-status' });
 
-    const updateStats = () => {
-      pairsEl.textContent = `${pairs} / ${words.length}`;
-      scoreEl.textContent = String(scoreOf(pairs, misses));
-      missEl.textContent = String(misses);
+    const showTurn = () => {
+      panels.forEach((el, i) => el.classList.toggle('active', i === turn));
+      status.className = `ttt-status ${PLAYERS[turn].cls}`;
+      status.replaceChildren(h('img', { src: PLAYERS[turn].img, alt: '' }), `輪到 ${PLAYERS[turn].name}：左右各翻一張`);
     };
 
     const flip = (c: Card) => {
@@ -132,15 +123,17 @@ export function memoryGame(body: HTMLElement, back: () => void) {
       const [a, b] = open;
       if (a.item === b.item) {
         a.matched = b.matched = true;
-        a.el.classList.add('matched');
-        b.el.classList.add('matched');
+        for (const x of [a, b]) x.el.classList.add('matched', PLAYERS[turn].cls);
         open = [];
-        pairs++;
-        updateStats();
-        if (pairs === words.length) window.setTimeout(finish, 600);
+        score[turn]++;
+        scoreEls[turn].textContent = String(score[turn]);
+        done++;
+        if (done === words.length) {
+          window.setTimeout(finish, 700);
+        } else {
+          toast(`⭕ ${PLAYERS[turn].name} 配對成功，再翻一次！`);
+        }
       } else {
-        misses++;
-        updateStats();
         locked = true;
         a.el.classList.add('miss');
         b.el.classList.add('miss');
@@ -149,6 +142,8 @@ export function memoryGame(body: HTMLElement, back: () => void) {
           b.el.classList.remove('flipped', 'miss');
           open = [];
           locked = false;
+          turn = turn === 0 ? 1 : 0;
+          showTurn();
         }, MISMATCH_MS);
       }
     };
@@ -176,16 +171,11 @@ export function memoryGame(body: HTMLElement, back: () => void) {
         'div',
         { class: 'scorebar' },
         h('button', { class: 'ghost small', type: 'button', onclick: setup }, '← 結束'),
-        h('span', { class: 'muted' }, '⏱ ', timeEl),
+        h('span', { class: 'muted' }, `戰績 ${wins[0]} : ${wins[1]}`),
         h('span'),
       ),
-      h(
-        'div',
-        { class: 'mm-stats' },
-        h('div', {}, h('span', { class: 'muted' }, '配對'), pairsEl),
-        h('div', {}, h('span', { class: 'muted' }, '分數'), scoreEl),
-        h('div', {}, h('span', { class: 'muted' }, '失敗'), missEl),
-      ),
+      h('div', { class: 'mm-teams' }, panels),
+      status,
       h(
         'div',
         { class: `mm-piles n${size}` },
@@ -193,23 +183,22 @@ export function memoryGame(body: HTMLElement, back: () => void) {
         h('div', { class: 'mm-pile' }, h('div', { class: 'mm-pile-title zh' }, '中文'), h('div', { class: 'mm-grid' }, zhPile.map((c) => c.el))),
       ),
     );
-
-    timer = window.setInterval(() => {
-      if (!timeEl.isConnected) return stopTimer();
-      seconds++;
-      timeEl.textContent = fmtTime(seconds);
-    }, 1000);
+    showTurn();
 
     const finish = () => {
-      stopTimer();
-      const r = rankOf(misses, words.length);
+      const winner = score[0] === score[1] ? null : score[0] > score[1] ? 0 : 1;
+      if (winner !== null) wins[winner]++;
+      starter = starter === 0 ? 1 : 0; // the other team opens next game
       body.replaceChildren(
         h(
           'div',
           { class: 'card stack', style: 'text-align:center' },
-          h('div', { class: `rank ${r.rank.length === 1 ? r.rank : 'F'}` }, r.rank),
-          h('h2', {}, `分數 ${scoreOf(pairs, misses)}`),
-          h('p', { class: 'muted' }, `${words.length} 組全部配對完成，失敗 ${misses} 次，用時 ${fmtTime(seconds)}。${r.msg}`),
+          winner === null
+            ? h('div', { style: 'font-size:3rem' }, '🤝')
+            : h('img', { src: PLAYERS[winner].img, alt: '', style: 'width:140px;height:120px;object-fit:contain;margin:0 auto' }),
+          h('h2', {}, winner === null ? '平手！' : `🎉 ${PLAYERS[winner].name} 獲勝！`),
+          h('p', { style: 'font-size:1.2rem;font-weight:700' }, `${PLAYERS[0].name} ${score[0]} 組 : ${score[1]} 組 ${PLAYERS[1].name}`),
+          h('p', { class: 'muted' }, `總戰績 ${wins[0]} : ${wins[1]}`),
           h(
             'div',
             { class: 'stack', style: 'text-align:left' },
@@ -231,7 +220,7 @@ export function memoryGame(body: HTMLElement, back: () => void) {
             'div',
             { class: 'row', style: 'justify-content:center' },
             h('button', { class: 'ghost', type: 'button', onclick: setup }, '換設定'),
-            h('button', { class: 'primary', type: 'button', onclick: play }, '再玩一局'),
+            h('button', { class: 'primary', type: 'button', onclick: play }, '再來一局'),
           ),
         ),
       );

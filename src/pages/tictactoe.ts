@@ -10,13 +10,14 @@ import { gamePool as pool, kanaOnly, SOURCES } from './gamewords';
  * covered again with a new word. First to get three in a row wins.
  */
 
-interface Player {
+export interface Player {
   name: string;
   img: string;
   cls: string;
 }
 
-const PLAYERS: [Player, Player] = [
+/** The two teams used by the two-player games. */
+export const PLAYERS: [Player, Player] = [
   { name: '雪精靈隊', img: 'art/enaga.png', cls: 'p0' },
   { name: '企鵝隊', img: 'art/penguin.png', cls: 'p1' },
 ];
