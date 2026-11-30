@@ -3,6 +3,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { renderKana } from './pages/kana';
 import { renderSigns } from './pages/signs';
 import { renderFood } from './pages/food';
+import { renderShopping } from './pages/shopping';
 import { renderQuiz } from './pages/quiz';
 import { renderCards } from './pages/cards';
 import { h, sheet, say, toast } from './ui/dom';
@@ -13,6 +14,7 @@ const routes: Record<string, (root: HTMLElement) => void> = {
   kana: renderKana,
   signs: renderSigns,
   food: renderFood,
+  shop: renderShopping,
   quiz: renderQuiz,
   cards: renderCards,
 };

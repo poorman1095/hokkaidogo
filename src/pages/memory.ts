@@ -34,7 +34,7 @@ function pickWords(source: string, count: number, size: number): Item[] {
   for (const it of shuffle(gamePool(source))) {
     const z = shortZh(it);
     const k = kanaOnly(it);
-    if (k.length > maxKana || z.length > maxZh || zh.has(z) || kana.has(k) || emoji.has(it.emoji)) continue;
+    if (k.length > maxKana || z.length > maxZh || zh.has(z) || kana.has(k) || (it.emoji && emoji.has(it.emoji))) continue;
     zh.add(z);
     kana.add(k);
     emoji.add(it.emoji);
@@ -87,6 +87,8 @@ export function memoryGame(body: HTMLElement, back: () => void) {
 
   const play = () => {
     const words = pickWords(source, size * size, size);
+    // with the 五十音 source the right pile holds romaji, not Chinese
+    const rightLabel = source === 'kana' ? '拼音' : '中文';
     const score = [0, 0];
     let turn: 0 | 1 = starter;
     let open: Card[] = [];
@@ -117,7 +119,7 @@ export function memoryGame(body: HTMLElement, back: () => void) {
       }
       if (locked) return;
       if (open.some((o) => o.kind === c.kind)) {
-        toast(c.kind === 'ja' ? '這邊已經翻了一張，請翻右邊的中文卡' : '這邊已經翻了一張，請翻左邊的日文卡');
+        toast(c.kind === 'ja' ? `這邊已經翻了一張，請翻右邊的${rightLabel}卡` : '這邊已經翻了一張，請翻左邊的日文卡');
         return;
       }
       c.el.classList.add('flipped');
@@ -163,7 +165,7 @@ export function memoryGame(body: HTMLElement, back: () => void) {
         c.el = h(
           'button',
           { class: 'mm-card', type: 'button', 'aria-label': kind === 'ja' ? '翻開日文卡' : '翻開中文卡', 'data-pair': words.indexOf(item), onclick: () => flip(c) },
-          h('div', { class: 'mm-inner' }, h('div', { class: `mm-face mm-back ${kind}` }, h('span', {}, kind === 'ja' ? '日' : '中')), face),
+          h('div', { class: 'mm-inner' }, h('div', { class: `mm-face mm-back ${kind}` }, h('span', {}, kind === 'ja' ? '日' : rightLabel[0])), face),
         );
         return c;
       });
@@ -185,7 +187,7 @@ export function memoryGame(body: HTMLElement, back: () => void) {
         'div',
         { class: `mm-piles n${size}` },
         h('div', { class: 'mm-pile' }, h('div', { class: 'mm-pile-title ja' }, '日文'), h('div', { class: 'mm-grid' }, jaPile.map((c) => c.el))),
-        h('div', { class: 'mm-pile' }, h('div', { class: 'mm-pile-title zh' }, '中文'), h('div', { class: 'mm-grid' }, zhPile.map((c) => c.el))),
+        h('div', { class: 'mm-pile' }, h('div', { class: 'mm-pile-title zh' }, rightLabel), h('div', { class: 'mm-grid' }, zhPile.map((c) => c.el))),
       ),
     );
     showTurn();

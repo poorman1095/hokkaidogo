@@ -157,7 +157,7 @@ export function ticTacToe(body: HTMLElement, back: () => void) {
       const cell = cells[i];
       const it = cell.item;
       const p = PLAYERS[turn];
-      const others = pool(source).filter((x) => x.zh !== it.zh && x.emoji !== it.emoji);
+      const others = pool(source).filter((x) => x.zh !== it.zh && (!it.emoji || x.emoji !== it.emoji));
       const options = shuffle([it.zh, ...[...new Set(shuffle(others).map((x) => x.zh))].slice(0, 3)]);
       let answered = false;
 

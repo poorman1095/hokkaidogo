@@ -1,22 +1,28 @@
 import { signCategories } from '../data/signs';
 import { foodCategories } from '../data/food';
+import { shopCategories } from '../data/shopping';
 import type { Item } from '../data/types';
 import { cardCorners } from '../ui/art';
 import { h, shuffle, speakBtn } from '../ui/dom';
 import { readingOf } from '../ui/item';
 import { recordAnswer } from '../storage';
+import { kanaItems } from './gamewords';
 
 const COUNTS = [10, 30, 50];
 const SOURCES = [
   { id: 'all', label: '全部' },
   { id: 'signs', label: '🚉 告示' },
   { id: 'food', label: '🍜 點餐' },
+  { id: 'shop', label: '🛍️ 血拚' },
+  { id: 'kana', label: 'あ 五十音' },
 ];
 
 function pool(source: string): Item[] {
+  if (source === 'kana') return kanaItems();
   const signs = signCategories.flatMap((c) => c.items);
   const food = foodCategories.flatMap((c) => c.items);
-  return source === 'signs' ? signs : source === 'food' ? food : [...signs, ...food];
+  const shop = shopCategories.flatMap((c) => c.items);
+  return source === 'signs' ? signs : source === 'food' ? food : source === 'shop' ? shop : [...signs, ...food, ...shop];
 }
 
 /** ≥90 S, 80–89 A, 70–79 B, 60–69 C, below 60 fails. */
@@ -56,7 +62,8 @@ export function flipCard(it: Item, onFlip?: (flipped: boolean) => void) {
         { class: 'fc-face fc-back' },
         ...corners(),
         h('div', { class: 'fc-zh' }, it.zh),
-        h('div', { class: 'fc-read' }, readingOf(it)),
+        // kana cards: the answer already is the romaji, so skip the duplicate line
+        readingOf(it) !== it.zh ? h('div', { class: 'fc-read' }, readingOf(it)) : null,
         h('div', { class: 'fc-en' }, it.en),
       ),
     ),
