@@ -1,0 +1,222 @@
+import type { Item } from '../data/types';
+import { h, say, shuffle, speakBtn } from '../ui/dom';
+import { readingOf } from '../ui/item';
+import { gamePool, kanaOnly, shortZh, SOURCES } from './gamewords';
+
+/**
+ * Memory matching on a 6×6 board: 18 Chinese cards + 18 Japanese (kana-only) cards.
+ * Flip two at a time; a Chinese–Japanese pair of the same word stays open and scores,
+ * anything else turns back over.
+ */
+
+const PAIRS = 18;
+const MISMATCH_MS = 1000;
+
+interface Card {
+  item: Item;
+  kind: 'ja' | 'zh';
+  matched: boolean;
+  el: HTMLButtonElement;
+}
+
+/** Pick words that can't be confused with each other on the board. */
+function pickWords(source: string): Item[] {
+  const out: Item[] = [];
+  const zh = new Set<string>();
+  const kana = new Set<string>();
+  const emoji = new Set<string>();
+  for (const it of shuffle(gamePool(source))) {
+    const z = shortZh(it);
+    const k = kanaOnly(it);
+    // short enough for a small card, and no two cards that mean or read the same
+    if (k.length > 8 || z.length > 6 || zh.has(z) || kana.has(k) || emoji.has(it.emoji)) continue;
+    zh.add(z);
+    kana.add(k);
+    emoji.add(it.emoji);
+    out.push(it);
+    if (out.length === PAIRS) break;
+  }
+  return out;
+}
+
+/** 100 per pair, minus 10 per miss, never below 0. */
+export function scoreOf(pairs: number, misses: number): number {
+  return Math.max(0, pairs * 100 - misses * 10);
+}
+
+function rankOf(misses: number): { rank: string; msg: string } {
+  if (misses <= 8) return { rank: 'S', msg: '記憶力驚人！' };
+  if (misses <= 16) return { rank: 'A', msg: '很厲害，翻沒幾次就全配完了。' };
+  if (misses <= 26) return { rank: 'B', msg: '不錯喔，再玩幾次會更快。' };
+  if (misses <= 38) return { rank: 'C', msg: '全部配完了！記住的單字越來越多。' };
+  return { rank: '加油', msg: '配完就是勝利，多玩幾次假名會越來越熟。' };
+}
+
+const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+export function memoryGame(body: HTMLElement, back: () => void) {
+  let source = 'all';
+  let timer: number | undefined;
+  const stopTimer = () => window.clearInterval(timer);
+
+  const setup = () => {
+    stopTimer();
+    const pill = (label: string, active: boolean, onclick: () => void) =>
+      h('button', { class: `chip${active ? ' active' : ''}`, type: 'button', onclick }, label);
+    body.replaceChildren(
+      h(
+        'div',
+        { class: 'scorebar' },
+        h('button', { class: 'ghost small', type: 'button', onclick: () => (stopTimer(), back()) }, '← 返回'),
+        h('b', {}, '🧠 記憶配對'),
+        h('span'),
+      ),
+      h(
+        'div',
+        { class: 'callout' },
+        '36 張卡蓋著：18 張中文、18 張日文（只有假名）。每次翻兩張，找出意思相同的中文＋日文。配對成功會一直開著並加分，失敗就蓋回去。日文卡翻開時會念出發音。',
+      ),
+      h('h3', {}, '出題範圍'),
+      h('div', { class: 'row', style: 'margin-bottom:16px' }, SOURCES.map((s) => pill(s.label, s.id === source, () => ((source = s.id), setup())))),
+      h('button', { class: 'primary', type: 'button', style: 'width:100%;min-height:52px;font-size:1.1rem', onclick: () => play() }, '開始配對'),
+    );
+  };
+
+  const play = () => {
+    stopTimer();
+    const words = pickWords(source);
+    let pairs = 0;
+    let misses = 0;
+    let seconds = 0;
+    let open: Card[] = [];
+    let locked = false;
+
+    const pairsEl = h('b', {}, `0 / ${words.length}`);
+    const scoreEl = h('b', {}, '0');
+    const missEl = h('span', {}, '0');
+    const timeEl = h('span', {}, '0:00');
+
+    const cards: Card[] = shuffle(
+      words.flatMap((item) => [
+        { item, kind: 'ja' as const, matched: false, el: null as unknown as HTMLButtonElement },
+        { item, kind: 'zh' as const, matched: false, el: null as unknown as HTMLButtonElement },
+      ]),
+    );
+
+    const updateStats = () => {
+      pairsEl.textContent = `${pairs} / ${words.length}`;
+      scoreEl.textContent = String(scoreOf(pairs, misses));
+      missEl.textContent = String(misses);
+    };
+
+    const flip = (c: Card) => {
+      if (c.matched) {
+        if (c.kind === 'ja') say(c.item.kana);
+        return;
+      }
+      if (locked || open.includes(c)) return;
+      c.el.classList.add('flipped');
+      if (c.kind === 'ja') say(c.item.kana);
+      open.push(c);
+      if (open.length < 2) return;
+
+      const [a, b] = open;
+      if (a.item === b.item && a.kind !== b.kind) {
+        a.matched = b.matched = true;
+        a.el.classList.add('matched');
+        b.el.classList.add('matched');
+        open = [];
+        pairs++;
+        updateStats();
+        if (pairs === words.length) window.setTimeout(finish, 600);
+      } else {
+        misses++;
+        updateStats();
+        locked = true;
+        a.el.classList.add('miss');
+        b.el.classList.add('miss');
+        window.setTimeout(() => {
+          a.el.classList.remove('flipped', 'miss');
+          b.el.classList.remove('flipped', 'miss');
+          open = [];
+          locked = false;
+        }, MISMATCH_MS);
+      }
+    };
+
+    for (const c of cards) {
+      const face =
+        c.kind === 'ja'
+          ? h('div', { class: 'mm-face mm-ja' }, h('span', { class: 'mm-tag' }, '日'), h('span', { class: 'mm-text jp' }, kanaOnly(c.item)), h('span', { class: 'mm-sound', 'aria-hidden': 'true' }, '🔊'))
+          : h('div', { class: 'mm-face mm-zh' }, h('span', { class: 'mm-tag' }, '中'), h('span', { class: 'mm-text' }, shortZh(c.item)));
+      c.el = h(
+        'button',
+        { class: 'mm-card', type: 'button', 'aria-label': '翻開卡片', 'data-pair': words.indexOf(c.item), onclick: () => flip(c) },
+        h('div', { class: 'mm-inner' }, h('div', { class: 'mm-face mm-back' }, h('span', {}, '？')), face),
+      );
+    }
+
+    body.replaceChildren(
+      h(
+        'div',
+        { class: 'scorebar' },
+        h('button', { class: 'ghost small', type: 'button', onclick: setup }, '← 結束'),
+        h('span', { class: 'muted' }, '⏱ ', timeEl),
+        h('span'),
+      ),
+      h(
+        'div',
+        { class: 'mm-stats' },
+        h('div', {}, h('span', { class: 'muted' }, '配對'), pairsEl),
+        h('div', {}, h('span', { class: 'muted' }, '分數'), scoreEl),
+        h('div', {}, h('span', { class: 'muted' }, '失敗'), missEl),
+      ),
+      h('div', { class: 'mm-grid' }, cards.map((c) => c.el)),
+    );
+
+    timer = window.setInterval(() => {
+      if (!body.isConnected || !timeEl.isConnected) return stopTimer();
+      seconds++;
+      timeEl.textContent = fmtTime(seconds);
+    }, 1000);
+
+    const finish = () => {
+      stopTimer();
+      const r = rankOf(misses);
+      body.replaceChildren(
+        h(
+          'div',
+          { class: 'card stack', style: 'text-align:center' },
+          h('div', { class: `rank ${r.rank.length === 1 ? r.rank : 'F'}` }, r.rank),
+          h('h2', {}, `分數 ${scoreOf(pairs, misses)}`),
+          h('p', { class: 'muted' }, `${words.length} 組全部配對完成，失敗 ${misses} 次，用時 ${fmtTime(seconds)}。${r.msg}`),
+          h(
+            'div',
+            { class: 'stack', style: 'text-align:left' },
+            h('b', {}, '這局的 18 個單字：'),
+            words.map((w) =>
+              h(
+                'div',
+                { class: 'row' },
+                h('span', {}, w.emoji),
+                h('span', { class: 'jp', style: 'font-size:1.1rem;font-weight:700' }, w.jp),
+                h('span', { class: 'muted' }, readingOf(w)),
+                h('span', {}, `→ ${shortZh(w)}`),
+                h('div', { class: 'spacer' }),
+                speakBtn(w.kana),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { class: 'row', style: 'justify-content:center' },
+            h('button', { class: 'ghost', type: 'button', onclick: setup }, '換設定'),
+            h('button', { class: 'primary', type: 'button', onclick: play }, '再玩一局'),
+          ),
+        ),
+      );
+    };
+  };
+
+  setup();
+}

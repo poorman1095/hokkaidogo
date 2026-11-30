@@ -1,9 +1,8 @@
-import { signCategories } from '../data/signs';
-import { foodCategories } from '../data/food';
 import type { Item } from '../data/types';
 import { cardCorners } from '../ui/art';
 import { h, shuffle, speakBtn } from '../ui/dom';
 import { readingOf } from '../ui/item';
+import { gamePool as pool, kanaOnly, SOURCES } from './gamewords';
 
 /**
  * Two-player tic-tac-toe on face-down word cards.
@@ -27,28 +26,6 @@ const LINES = [
   [0, 3, 6], [1, 4, 7], [2, 5, 8],
   [0, 4, 8], [2, 4, 6],
 ];
-
-const SOURCES = [
-  { id: 'all', label: '全部' },
-  { id: 'signs', label: '🚉 告示' },
-  { id: 'food', label: '🍜 點餐' },
-];
-
-function pool(source: string): Item[] {
-  // station and place names read almost the same in Chinese, so they'd be free squares
-  const signs = signCategories.filter((c) => c.id !== 'stations' && c.id !== 'place').flatMap((c) => c.items);
-  const food = foodCategories.flatMap((c) => c.items);
-  const all = source === 'signs' ? signs : source === 'food' ? food : [...signs, ...food];
-  // a question whose Chinese is just the same kanji would be a free square
-  return all.filter((it) => !it.zh.startsWith(it.jp));
-}
-
-const KANJI = /[㐀-鿿々〆]/;
-
-/** The word as kana: katakana words stay as written, anything with kanji shows its hiragana reading. */
-function kanaOnly(it: Item): string {
-  return KANJI.test(it.jp) ? it.kana : it.jp;
-}
 
 interface Cell {
   item: Item;

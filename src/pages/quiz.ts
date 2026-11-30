@@ -6,6 +6,7 @@ import { h, say, shuffle, speakBtn } from '../ui/dom';
 import { signFace } from '../ui/item';
 import { cardGame } from './cardgame';
 import { ticTacToe } from './tictactoe';
+import { memoryGame } from './memory';
 import { getWeight, mistakeCount, recordAnswer, resetProgress } from '../storage';
 
 interface Entry {
@@ -122,6 +123,12 @@ function menu(body: HTMLElement) {
         { class: 'card mode', type: 'button', style: 'border:2px solid var(--brand)', onclick: () => ticTacToe(body, () => menu(body)) },
         h('div', { class: 'emoji', 'aria-hidden': 'true' }, '⭕'),
         h('div', {}, h('h3', { style: 'margin:0' }, '雙人井字卡牌'), h('div', { class: 'muted' }, '輪流掀牌答題，先連成一線的獲勝')),
+      ),
+      h(
+        'button',
+        { class: 'card mode', type: 'button', style: 'border:2px solid var(--brand)', onclick: () => memoryGame(body, () => menu(body)) },
+        h('div', { class: 'emoji', 'aria-hidden': 'true' }, '🧠'),
+        h('div', {}, h('h3', { style: 'margin:0' }, '記憶配對'), h('div', { class: 'muted' }, '6×6 翻牌，把中文和日文配成一對')),
       ),
       MODES.map((m) => {
         const miss = mistakeCount(`${m.id}:`);
