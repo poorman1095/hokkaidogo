@@ -110,7 +110,12 @@ export function memoryGame(body: HTMLElement, back: () => void) {
         if (c.kind === 'ja') say(c.item.kana);
         return;
       }
-      if (locked || open.includes(c)) return;
+      if (open.includes(c)) {
+        // tapping the face-up Japanese card again replays its sound
+        if (c.kind === 'ja') say(c.item.kana);
+        return;
+      }
+      if (locked) return;
       if (open.some((o) => o.kind === c.kind)) {
         toast(c.kind === 'ja' ? '這邊已經翻了一張，請翻右邊的中文卡' : '這邊已經翻了一張，請翻左邊的日文卡');
         return;
