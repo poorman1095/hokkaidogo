@@ -1,15 +1,16 @@
 import type { Item } from '../data/types';
-import { h, say, shuffle, speakBtn } from '../ui/dom';
+import { h, say, shuffle, speakBtn, toast } from '../ui/dom';
 import { readingOf } from '../ui/item';
 import { gamePool, kanaOnly, shortZh, SOURCES } from './gamewords';
 
 /**
- * Memory matching on a 6×6 board: 18 Chinese cards + 18 Japanese (kana-only) cards.
- * Flip two at a time; a Chinese–Japanese pair of the same word stays open and scores,
- * anything else turns back over.
+ * Memory matching with two piles: Japanese (kana-only) cards on the left,
+ * Chinese cards on the right, each an N×N grid (3×3 or 4×4).
+ * Each turn flips one card from each pile; a matching pair stays open and scores,
+ * otherwise both turn back over.
  */
 
-const PAIRS = 18;
+const SIZES = [3, 4];
 const MISMATCH_MS = 1000;
 
 interface Card {
@@ -19,8 +20,11 @@ interface Card {
   el: HTMLButtonElement;
 }
 
-/** Pick words that can't be confused with each other on the board. */
-function pickWords(source: string): Item[] {
+/** Pick words that can't be confused with each other and fit on the cards. */
+function pickWords(source: string, count: number, size: number): Item[] {
+  // 4×4 cards are narrower, so allow shorter words there
+  const maxKana = size === 3 ? 8 : 6;
+  const maxZh = size === 3 ? 6 : 5;
   const out: Item[] = [];
   const zh = new Set<string>();
   const kana = new Set<string>();
@@ -28,13 +32,12 @@ function pickWords(source: string): Item[] {
   for (const it of shuffle(gamePool(source))) {
     const z = shortZh(it);
     const k = kanaOnly(it);
-    // short enough for a small card, and no two cards that mean or read the same
-    if (k.length > 8 || z.length > 6 || zh.has(z) || kana.has(k) || emoji.has(it.emoji)) continue;
+    if (k.length > maxKana || z.length > maxZh || zh.has(z) || kana.has(k) || emoji.has(it.emoji)) continue;
     zh.add(z);
     kana.add(k);
     emoji.add(it.emoji);
     out.push(it);
-    if (out.length === PAIRS) break;
+    if (out.length === count) break;
   }
   return out;
 }
@@ -44,11 +47,13 @@ export function scoreOf(pairs: number, misses: number): number {
   return Math.max(0, pairs * 100 - misses * 10);
 }
 
-function rankOf(misses: number): { rank: string; msg: string } {
-  if (misses <= 8) return { rank: 'S', msg: '記憶力驚人！' };
-  if (misses <= 16) return { rank: 'A', msg: '很厲害，翻沒幾次就全配完了。' };
-  if (misses <= 26) return { rank: 'B', msg: '不錯喔，再玩幾次會更快。' };
-  if (misses <= 38) return { rank: 'C', msg: '全部配完了！記住的單字越來越多。' };
+/** Rank by misses per pair, so 3×3 and 4×4 are judged the same way. */
+function rankOf(misses: number, pairs: number): { rank: string; msg: string } {
+  const r = misses / pairs;
+  if (r <= 0.5) return { rank: 'S', msg: '記憶力驚人！' };
+  if (r <= 1) return { rank: 'A', msg: '很厲害，翻沒幾次就全配完了。' };
+  if (r <= 1.6) return { rank: 'B', msg: '不錯喔，再玩幾次會更快。' };
+  if (r <= 2.3) return { rank: 'C', msg: '全部配完了！記住的單字越來越多。' };
   return { rank: '加油', msg: '配完就是勝利，多玩幾次假名會越來越熟。' };
 }
 
@@ -56,6 +61,7 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(
 
 export function memoryGame(body: HTMLElement, back: () => void) {
   let source = 'all';
+  let size = 3;
   let timer: number | undefined;
   const stopTimer = () => window.clearInterval(timer);
 
@@ -74,7 +80,13 @@ export function memoryGame(body: HTMLElement, back: () => void) {
       h(
         'div',
         { class: 'callout' },
-        '36 張卡蓋著：18 張中文、18 張日文（只有假名）。每次翻兩張，找出意思相同的中文＋日文。配對成功會一直開著並加分，失敗就蓋回去。日文卡翻開時會念出發音。',
+        '左邊是日文卡（只有假名），右邊是中文卡。每次左右各翻一張，意思相同就配對成功，會一直開著並加分；配錯就蓋回去。日文卡翻開時會念出發音。',
+      ),
+      h('h3', {}, '卡牌數量'),
+      h(
+        'div',
+        { class: 'row', style: 'margin-bottom:12px' },
+        SIZES.map((n) => pill(`日文 ${n}×${n}＋中文 ${n}×${n}（${n * n} 組）`, n === size, () => ((size = n), setup()))),
       ),
       h('h3', {}, '出題範圍'),
       h('div', { class: 'row', style: 'margin-bottom:16px' }, SOURCES.map((s) => pill(s.label, s.id === source, () => ((source = s.id), setup())))),
@@ -84,7 +96,7 @@ export function memoryGame(body: HTMLElement, back: () => void) {
 
   const play = () => {
     stopTimer();
-    const words = pickWords(source);
+    const words = pickWords(source, size * size, size);
     let pairs = 0;
     let misses = 0;
     let seconds = 0;
@@ -93,15 +105,8 @@ export function memoryGame(body: HTMLElement, back: () => void) {
 
     const pairsEl = h('b', {}, `0 / ${words.length}`);
     const scoreEl = h('b', {}, '0');
-    const missEl = h('span', {}, '0');
+    const missEl = h('b', {}, '0');
     const timeEl = h('span', {}, '0:00');
-
-    const cards: Card[] = shuffle(
-      words.flatMap((item) => [
-        { item, kind: 'ja' as const, matched: false, el: null as unknown as HTMLButtonElement },
-        { item, kind: 'zh' as const, matched: false, el: null as unknown as HTMLButtonElement },
-      ]),
-    );
 
     const updateStats = () => {
       pairsEl.textContent = `${pairs} / ${words.length}`;
@@ -115,13 +120,17 @@ export function memoryGame(body: HTMLElement, back: () => void) {
         return;
       }
       if (locked || open.includes(c)) return;
+      if (open.some((o) => o.kind === c.kind)) {
+        toast(c.kind === 'ja' ? '這邊已經翻了一張，請翻右邊的中文卡' : '這邊已經翻了一張，請翻左邊的日文卡');
+        return;
+      }
       c.el.classList.add('flipped');
       if (c.kind === 'ja') say(c.item.kana);
       open.push(c);
       if (open.length < 2) return;
 
       const [a, b] = open;
-      if (a.item === b.item && a.kind !== b.kind) {
+      if (a.item === b.item) {
         a.matched = b.matched = true;
         a.el.classList.add('matched');
         b.el.classList.add('matched');
@@ -144,17 +153,23 @@ export function memoryGame(body: HTMLElement, back: () => void) {
       }
     };
 
-    for (const c of cards) {
-      const face =
-        c.kind === 'ja'
-          ? h('div', { class: 'mm-face mm-ja' }, h('span', { class: 'mm-tag' }, '日'), h('span', { class: 'mm-text jp' }, kanaOnly(c.item)), h('span', { class: 'mm-sound', 'aria-hidden': 'true' }, '🔊'))
-          : h('div', { class: 'mm-face mm-zh' }, h('span', { class: 'mm-tag' }, '中'), h('span', { class: 'mm-text' }, shortZh(c.item)));
-      c.el = h(
-        'button',
-        { class: 'mm-card', type: 'button', 'aria-label': '翻開卡片', 'data-pair': words.indexOf(c.item), onclick: () => flip(c) },
-        h('div', { class: 'mm-inner' }, h('div', { class: 'mm-face mm-back' }, h('span', {}, '？')), face),
-      );
-    }
+    const makePile = (kind: 'ja' | 'zh') =>
+      shuffle(words).map((item) => {
+        const c: Card = { item, kind, matched: false, el: null as unknown as HTMLButtonElement };
+        const face =
+          kind === 'ja'
+            ? h('div', { class: 'mm-face mm-ja' }, h('span', { class: 'mm-text jp' }, kanaOnly(item)), h('span', { class: 'mm-sound', 'aria-hidden': 'true' }, '🔊'))
+            : h('div', { class: 'mm-face mm-zh' }, h('span', { class: 'mm-text' }, shortZh(item)));
+        c.el = h(
+          'button',
+          { class: 'mm-card', type: 'button', 'aria-label': kind === 'ja' ? '翻開日文卡' : '翻開中文卡', 'data-pair': words.indexOf(item), onclick: () => flip(c) },
+          h('div', { class: 'mm-inner' }, h('div', { class: `mm-face mm-back ${kind}` }, h('span', {}, kind === 'ja' ? '日' : '中')), face),
+        );
+        return c;
+      });
+
+    const jaPile = makePile('ja');
+    const zhPile = makePile('zh');
 
     body.replaceChildren(
       h(
@@ -171,18 +186,23 @@ export function memoryGame(body: HTMLElement, back: () => void) {
         h('div', {}, h('span', { class: 'muted' }, '分數'), scoreEl),
         h('div', {}, h('span', { class: 'muted' }, '失敗'), missEl),
       ),
-      h('div', { class: 'mm-grid' }, cards.map((c) => c.el)),
+      h(
+        'div',
+        { class: `mm-piles n${size}` },
+        h('div', { class: 'mm-pile' }, h('div', { class: 'mm-pile-title ja' }, '日文'), h('div', { class: 'mm-grid' }, jaPile.map((c) => c.el))),
+        h('div', { class: 'mm-pile' }, h('div', { class: 'mm-pile-title zh' }, '中文'), h('div', { class: 'mm-grid' }, zhPile.map((c) => c.el))),
+      ),
     );
 
     timer = window.setInterval(() => {
-      if (!body.isConnected || !timeEl.isConnected) return stopTimer();
+      if (!timeEl.isConnected) return stopTimer();
       seconds++;
       timeEl.textContent = fmtTime(seconds);
     }, 1000);
 
     const finish = () => {
       stopTimer();
-      const r = rankOf(misses);
+      const r = rankOf(misses, words.length);
       body.replaceChildren(
         h(
           'div',
@@ -193,7 +213,7 @@ export function memoryGame(body: HTMLElement, back: () => void) {
           h(
             'div',
             { class: 'stack', style: 'text-align:left' },
-            h('b', {}, '這局的 18 個單字：'),
+            h('b', {}, `這局的 ${words.length} 個單字：`),
             words.map((w) =>
               h(
                 'div',
