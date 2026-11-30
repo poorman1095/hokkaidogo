@@ -43,6 +43,13 @@ function pool(source: string): Item[] {
   return all.filter((it) => !it.zh.startsWith(it.jp));
 }
 
+const KANJI = /[㐀-鿿々〆]/;
+
+/** The word as kana: katakana words stay as written, anything with kanji shows its hiragana reading. */
+function kanaOnly(it: Item): string {
+  return KANJI.test(it.jp) ? it.kana : it.jp;
+}
+
 interface Cell {
   item: Item;
   owner: 0 | 1 | null;
@@ -225,8 +232,8 @@ export function ticTacToe(body: HTMLElement, back: () => void) {
               'div',
               { class: 'fc-face' },
               ...(['tl', 'tr', 'bl', 'br'] as const).map((pos, k) => h('span', { class: `fc-corner ${pos}` }, h('img', { src: cardCorners[k], alt: '' }))),
-              h('div', { class: 'fc-emoji', 'aria-hidden': 'true' }, it.emoji),
-              h('div', { class: 'fc-jp' }, it.jp),
+              // no picture and no kanji: kanji and emoji give away the meaning to Chinese readers
+              h('div', { class: 'fc-jp' }, kanaOnly(it)),
               speakBtn(it.kana, 'ja-JP', '🔊 念日文'),
             ),
           ),
